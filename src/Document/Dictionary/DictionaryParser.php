@@ -16,12 +16,16 @@ class DictionaryParser {
     private const WHITESPACE_CHARS = [' ' => true, "\n" => true, "\r" => true, "\t" => true, "\f" => true, "\0" => true];
 
     /**
-     * @phpstan-assert int<0, max> $startPos
-     * @phpstan-assert int<1, max> $nrOfBytes
+     * @param int $startPos
+     * @param int $nrOfBytes
      *
      * @throws PdfParserException
      */
     public static function parse(UncompressedObject|CompressedObject|null $object, ?EncryptionContext $encryptionContext, Stream $stream, int $startPos, int $nrOfBytes): Dictionary {
+        if ($nrOfBytes <= 0) {
+            return DictionaryFactory::fromArray($object, $encryptionContext, []);
+        }
+
         $dictionaryArray = [];
         $nestingContext = (new NestingContext())->setContext(DictionaryParseContext::ROOT);
         $arrayNestingLevel = 0;
