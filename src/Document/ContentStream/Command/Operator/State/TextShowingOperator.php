@@ -39,9 +39,10 @@ enum TextShowingOperator: string implements InteractsWithTextState, ProducesPosi
     #[Override]
     public function applyToTextState(string $operands, TextState $textState, Page|XObject $context, ?Page $parent): TextState {
         if ($this === self::MOVE_SHOW_SPACING) {
-            $spacing = explode(' ', trim($operands));
+            $stringStart = strpbrk($operands, '(<');
+            $spacing     = explode(' ', trim($stringStart === false ? $operands : substr($operands, 0, -strlen($stringStart))));
             if (count($spacing) !== 2) {
-                throw new ParseFailureException();
+                throw new ParseFailureException(sprintf('Expected 2 parts for move_show_spacing, got %d', count($spacing)));
             }
 
             return new TextState(
@@ -68,13 +69,18 @@ enum TextShowingOperator: string implements InteractsWithTextState, ProducesPosi
         ColorState $colorState,
     ): PositionedTextElement {
         if ($this === self::SHOW || $this === self::MOVE_SHOW || $this === self::MOVE_SHOW_SPACING) {
+            $stringOperand = $operands;
+            if ($this === self::MOVE_SHOW_SPACING && ($stringStart = strpbrk($operands, '(<')) !== false) {
+                $stringOperand = $stringStart;
+            }
+
             return new PositionedTextElement(
                 [
                     new TextSegment(
                         null,
-                        str_starts_with($operands, '(')
-                            ? LiteralStringValue::fromValue($operands) ?? throw new ParseFailureException()
-                            : HexadecimalStringValue::fromValue($operands) ?? throw new ParseFailureException(),
+                        str_starts_with($stringOperand, '(')
+                            ? LiteralStringValue::fromValue($stringOperand) ?? throw new ParseFailureException('Unable to parse operands as literal string value')
+                            : HexadecimalStringValue::fromValue($stringOperand) ?? throw new ParseFailureException('Unable to parse operands as hexadecimal string'),
                     )],
                 $textMatrix->multiplyWith($globalTransformationMatrix),
                 $textState,
@@ -82,7 +88,7 @@ enum TextShowingOperator: string implements InteractsWithTextState, ProducesPosi
         }
 
         if (str_starts_with($operands, '[') === false || str_ends_with($operands, ']') === false) {
-            throw new ParseFailureException();
+            throw new ParseFailureException('Operands is not an array');
         }
 
         $operandLength = strlen($operands = substr($operands, 1, -1));
@@ -95,7 +101,7 @@ enum TextShowingOperator: string implements InteractsWithTextState, ProducesPosi
             }
 
             if (preg_match('/^\s*(?:(?<offset>[+-]?[0-9]+(\.[0-9]+)?|[+-]?\.[0-9])?\s*(?<chars>(<(\\\\>|[^>])*>)|(\((?:\\\\.|[^\\\\)])*\)))|(?<offsetOnly>[+-]?[0-9]+(\.[0-9]+)?|[+-]?\.[0-9]+))/', $remainingOperand, $match, PREG_UNMATCHED_AS_NULL) !== 1) {
-                throw new ParseFailureException();
+                throw new ParseFailureException('Invalid operand');
             }
 
             $textSegments[] = new TextSegment(
@@ -104,8 +110,8 @@ enum TextShowingOperator: string implements InteractsWithTextState, ProducesPosi
                     ? null
                     : (
                         str_starts_with($match['chars'], '<') && str_ends_with($match['chars'], '>')
-                        ? HexadecimalStringValue::fromValue($match['chars']) ?? throw new ParseFailureException()
-                        : LiteralStringValue::fromValue($match['chars']) ?? throw new ParseFailureException()
+                        ? HexadecimalStringValue::fromValue($match['chars']) ?? throw new ParseFailureException('Unable to parse text segment as hexadecimal string')
+                        : LiteralStringValue::fromValue($match['chars']) ?? throw new ParseFailureException('Unable to parse text segment as literal string')
                     ),
             );
             $offset += strlen($match[0]);
