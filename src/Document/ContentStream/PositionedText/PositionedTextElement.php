@@ -26,9 +26,14 @@ readonly class PositionedTextElement {
             return $this->actualText;
         }
 
+        $font = $this->textState->font;
+        if ($font === null) {
+            return '';
+        }
+
         $text = '';
         foreach ($this->textSegments as $textSegment) {
-            $textSegmentText = $textSegment->getText($this->textState->getFontOrThrow());
+            $textSegmentText = $textSegment->getText($font);
             if ($textSegment->offset !== null
                 && $textSegment->offset / 1000 <= -self::WORD_BREAK_THRESHOLD_EM
                 && str_ends_with($text, ' ') === false
@@ -78,7 +83,8 @@ readonly class PositionedTextElement {
         $scaleX = $this->absoluteMatrix->scaleX;
         $fontSize = $this->textState->getFontSize();
 
-        $glyphAdvance = $this->textState->getFontOrThrow()->getWidthForBytes($this->getBytes(), $this->textState->wordSpace, $this->textState->charSpace, $fontSize, $scaleX); // Σ (w0·Tfs + Tc + Tw·[code 32]) · scaleX
+        $font = $this->textState->font;
+        $glyphAdvance = $font?->getWidthForBytes($this->getBytes(), $this->textState->wordSpace, $this->textState->charSpace, $fontSize, $scaleX) ?? 0.0; // Σ (w0·Tfs + Tc + Tw·[code 32]) · scaleX
         $offsetAdvance = -($this->getTotalOffset() / 1000) * $fontSize * $scaleX;                                 // − Σ(Tj)/1000 · Tfs · scaleX
 
         return $this->advanceWidthCache = ($glyphAdvance + $offsetAdvance) * ($this->textState->scale / 100); // · Th
