@@ -4,6 +4,8 @@ namespace PrinsFrank\PdfParser\Document\Dictionary\Decorator;
 
 use PrinsFrank\PdfParser\Document\Dictionary\Dictionary;
 use PrinsFrank\PdfParser\Document\Dictionary\DictionaryKey\DictionaryKey;
+use PrinsFrank\PdfParser\Document\Dictionary\DictionaryValue\Array\ArrayValue;
+use PrinsFrank\PdfParser\Document\Dictionary\DictionaryValue\DictionaryValue;
 use PrinsFrank\PdfParser\Document\Dictionary\DictionaryValue\Name\TypeNameValue;
 use PrinsFrank\PdfParser\Document\Dictionary\DictionaryValue\Rectangle\Rectangle;
 use PrinsFrank\PdfParser\Document\Dictionary\DictionaryValue\Reference\ReferenceValue;
@@ -20,7 +22,19 @@ readonly class Pages extends DecoratedDictionary {
      */
     public function getPageItems(array &$visitedObjectNrs = []): array {
         $kids = [];
-        foreach ($this->getValueForKey(DictionaryKey::KIDS, ReferenceValueArray::class)->referenceValues ?? [] as $referenceValue) {
+        $kidsValue = $this->getValueForKey(DictionaryKey::KIDS, DictionaryValue::class);
+        $referenceValues = [];
+        if ($kidsValue instanceof ReferenceValueArray) {
+            $referenceValues = $kidsValue->referenceValues ?? [];
+        } elseif ($kidsValue instanceof ArrayValue) {
+            foreach ($kidsValue->values ?? [] as $value) {
+                if ($value instanceof ReferenceValue) {
+                    $referenceValues[] = $value;
+                }
+            }
+        }
+
+        foreach ($referenceValues as $referenceValue) {
             if (in_array($referenceValue->objectNumber, $visitedObjectNrs, true)) {
                 continue;
             }
